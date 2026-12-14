@@ -13,7 +13,7 @@
   sprint.py nudge [--min-left 40 --max-hours 24] [--peek]   # one line when a pool will expire unused (never starts a run)
   sprint.py guard [--json]             # tripwires for the active run: halt + alert on breach (exit 4)
 
-Calibration ledger etc. (the owner approved 14 Dec 2026 11:45): calibration ledger state/sprint_calibration.jsonl (append-only, read from
+(the owner approved 14 Dec 2026 11:45): calibration ledger state/sprint_calibration.jsonl (append-only, read from
 finished switchboard jobs; no switchboard hook), suggestions in state/sprint/calibration_suggestions.json (never applied);
 nudge de-dupe in state/sprint/nudge_state.json; pool readings for burn rate in state/sprint/pool_readings.jsonl.
 
