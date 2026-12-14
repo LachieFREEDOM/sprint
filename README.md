@@ -10,7 +10,7 @@ Sprint runs Lachie's Grok Bot agent fleet day to day, and it works with any agen
 
 Python 3.10+ · standard library only · zero AI calls in the planner · [MIT](LICENSE)
 
-*Part of the CyberFreedom agent-ops stack alongside [switchboard](https://github.com/LachieFREEDOM/switchboard), [capacity-governor](https://github.com/LachieFREEDOM/capacity-governor), [contracts](https://github.com/LachieFREEDOM/contracts) [pulse](https://github.com/LachieFREEDOM/pulse) and [skills](https://github.com/LachieFREEDOM/skills).*
+*Part of the CyberFreedom agent-ops stack alongside [switchboard](https://github.com/LachieFREEDOM/switchboard), [capacity-governor](https://github.com/LachieFREEDOM/capacity-governor), [contracts](https://github.com/LachieFREEDOM/contracts), [pulse](https://github.com/LachieFREEDOM/pulse) and [skills](https://github.com/LachieFREEDOM/skills).*
 
 ## Why
 
