@@ -121,3 +121,15 @@ No new spend. No irreversible actions. No owner prompts while away. One run at a
 - **Calibration ledger.** `planner choose` logs the prediction (pick, fit, score, estimated minutes and pool cost). Finished jobs are read from the job runner's records (read-only) into an append-only ledger with the actuals: backend, end status, wall time, pool delta. Record each verifier outcome with `planner verdict --sb-job ID --result pass|fail`. `planner calibrate` prints a per backend/kind summary (complete rate, verified, estimate vs actual time and pool cost) and writes a **suggestion file**: fit changes for the model matrix, estimate multipliers, pacing. It never edits the matrix; the owner says yes first.
 - **Use-it-or-lose-it nudge.** `planner nudge` (also run by the heartbeat when no run is active) prints one line when a pool has more than 40% unused with less than 24h to its reset (`--min-left`, `--max-hours`). Once per pool per reset window; silent when nothing qualifies or a run is active; `--peek` prints without marking. Raise the line with the owner. **It never starts a run**: only the owner's words do.
 - **Tripwires.** `planner guard` runs at the start of every heartbeat, and the planner checks it again before any `choose` during a run. It halts the run on: 3 consecutive failed or non-complete jobs; a pool burning faster than its hourly limit; any hard-limit action reaching the router (a refused `choose`, or a send/publish/push/delete job submitted to the job runner); a finished job with no end-status line; the run passing its declared window. Halt = stop the run, write the reason file, alert the coordinator. Exit 4. Then send the briefing; a new run needs the owner's words.
+
+## 14. Steer without ending the run: preview, pause, focus, skip, playbooks
+
+| Command | Effect |
+|---|---|
+| `planner preview --jobs FILE` | Dry run: the first 5 jobs with route, model, verifier and rough pool cost. Launches and writes nothing |
+| `planner pause [--reason ...]` / `resume` | Pause blocks every `choose` and the heartbeat wakes nothing. The run and its window stay as they are |
+| `planner focus WORD` / `focus --clear` | Ranks jobs that mention WORD 1.5x higher. It's a nudge, never a filter |
+| `planner skip POOL` / `unskip POOL` | Removes a pool (or a backend's pool) from every option, e.g. to save it for live chat |
+| `planner playbook --reason "failure text"` | Gives the one fixed recovery for that failure class (auth, quota, stall, refusal, verify_fail, unknown). At most one retry, and none for auth or unknown |
+
+A dictated "pause sprint", "focus on X" or "skip Claude" maps to these commands and does **not** end the run. A broken control file counts as paused (fail closed). None of these can unblock a hard limit.

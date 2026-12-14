@@ -618,7 +618,10 @@ def eligible_routes(job, plan, RC, matrix):
     privacy = job.get('privacy', 'private')
     hr = headroom_map(plan['pools'])
     ranked = RC.recommend(matrix, task, privacy, hr, kind=job.get('kind'))
-    picks = [x for x in ranked if x['eligible']]
+    skip = {_pool_name(x) for x in load_control().get('skip_pools', [])}
+    picks = [x for x in ranked if x['eligible'] and _pool_name(x.get('pool')) not in skip]
+    if skip:
+        notes.append('owner skipped pools: ' + ', '.join(sorted(skip)))
     if not picks:
         return dict(default='defer', options=[], picks=[], verifier=None,
                     reason='no pool has usable headroom for this task/privacy: wait for the next checkpoint or reset')
@@ -681,7 +684,12 @@ def shortlist(jobs, plan, RC, matrix):
         rev = REVERSIBILITY.get(str(j.get('reversibility', 'local')).lower(), 0.0)
         ver = 1.0 if j.get('verifiable', True) else 0.6
         fit = 0.5 + (0.5 if r.get('model') else 0.0)
-        r['rank_score'] = round(val * rev * ver * fit, 3)
+        focus = str(load_control().get('focus') or '').lower().strip()
+        hay = ' '.join(str(j.get(k) or '') for k in ('title', 'text', 'lane', 'project')).lower()
+        boost = 1.5 if focus and focus in hay else 1.0
+        if boost > 1:
+            r['focus'] = focus
+        r['rank_score'] = round(val * rev * ver * fit * boost, 3)
         rows.append(r)
     run = sorted((r for r in rows if r['route'] in ('switchboard', 'inline')), key=lambda r: r['rank_score'], reverse=True)
     return dict(runnable=run, handoffs=[r for r in rows if r['route'] == 'handoff'],
@@ -690,6 +698,9 @@ def shortlist(jobs, plan, RC, matrix):
 
 def choose(job, plan, RC, matrix, route, backend=None, model=None, reason=''):
     """Validate an override INSIDE the eligible set and log it. Hard-blocked jobs have an empty set: always refused."""
+    c = load_control()
+    if c.get('paused'):
+        return False, 'refused: run paused by the owner' + (f" ({c['broken']})" if c.get('broken') else '') + ': sprint.py resume to continue'
     e = eligible_routes(job, plan, RC, matrix)
     if not e['options']:
         return False, f"refused: {e['reason']}"
@@ -710,6 +721,30 @@ def choose(job, plan, RC, matrix, route, backend=None, model=None, reason=''):
                backend=backend, model=model, override=differs, reason=reason, label=_job_label(job),
                predicted=predict(job, e, plan, route, backend, model)))
     return True, 'logged' + (' (override)' if differs else '')
+
+
+def preview(plan, sl, n=5):
+    """Dry-run preview: the first n runnable jobs with route, model, verifier and est. pool cost. Pure."""
+    first = []
+    for r in sl['runnable'][:n]:
+        pool = _pool_name(r.get('backend') or 'grok')
+        rate = CFG['calib']['est_pct_per_h'].get(pool)
+        mins = r.get('est_minutes') or 0
+        first.append(dict(id=r.get('id'), title=r.get('title'), route=r.get('route'), backend=r.get('backend'), model=r.get('model'),
+                          verifier=(r.get('verifier') or {}).get('id') if isinstance(r.get('verifier'), dict) else r.get('verifier'),
+                          est_minutes=mins, est_pool_cost=None if rate is None else round(rate * mins / 60.0, 2), pool=pool))
+    return dict(label=plan.get('label'), control=plan.get('control') or {}, first_wave=first,
+                counts={k: len(v) for k, v in sl.items()}, launches_nothing=True)
+
+
+def preview_human(pv):
+    out = [f"Sprint preview ({pv['label']}): nothing launched. " + ', '.join(f'{k} {v}' for k, v in pv['counts'].items())]
+    if pv['control'].get('paused'):
+        out.append('  PAUSED: no job would launch until resume')
+    for i, j in enumerate(pv['first_wave'], 1):
+        out.append(f"  {i}. {(j['title'] or j['id'] or '?')[:50]} -> {j['route']} {j['backend'] or ''} {j['model'] or ''}"
+                   f" | verify {j['verifier'] or 'tests'} | ~{j['est_minutes']}m, ~{j['est_pool_cost']} {j['pool']}")
+    return '\n'.join(out)
 
 
 def _job_label(job):
@@ -790,6 +825,65 @@ def _hist(event):
 
 def _sp(name):
     return os.path.join(STATE, 'sprint', name)
+
+
+# ---------- Proposals 4-6 (the owner 14 Dec 2026 11:51, Sprint run): preview, pause/resume/focus/skip, failure playbooks ----------
+# Control file state/sprint/control.json: lets the owner steer a run without ending it. Read by route/choose/shortlist/tick.
+
+def control_path():
+    return _sp('control.json')
+
+
+def load_control():
+    """{} when absent. A broken control file fails CLOSED: treated as paused (never as 'no limits')."""
+    try:
+        with open(control_path()) as f:
+            c = json.load(f)
+        return c if isinstance(c, dict) else dict(paused=True, broken='control.json is not an object')
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as e:
+        return dict(paused=True, broken=f'{type(e).__name__}: {e}')
+
+
+def set_control(now, **changes):
+    c = {k: v for k, v in load_control().items() if k != 'broken'}
+    c.update(changes)
+    c['updated_at'] = now.isoformat()
+    os.makedirs(os.path.dirname(control_path()), exist_ok=True)
+    tmp = control_path() + '.tmp'
+    with open(tmp, 'w') as f:
+        json.dump(c, f, indent=2)
+    os.replace(tmp, control_path())
+    _hist(dict(event='control', at=now.isoformat(), **{k: v for k, v in changes.items()}))
+    return c
+
+
+def _pool_name(x):
+    x = str(x or '').lower()
+    return POOL_OF_BACKEND.get(x, {'grok': 'x', 'codex': 'chatgpt'}.get(x, x))
+
+
+PLAYBOOK = [  # first match wins; every class has ONE fixed recovery (no AI, no open-ended retries)
+    ('auth', re.compile(r'\b(auth\w*|login|log in|401|403|unauthori[sz]ed|expired|token)\b', re.I),
+     'park this pool for the rest of the run, log a lesson, queue an owner decision (re-login is theirs)', 0),
+    ('quota', re.compile(r'quota|rate.?limit|\b429\b|usage limit|cool.?down|limit reached', re.I),
+     'retry once on the next model family with headroom; park this pool until its reset', 1),
+    ('stall', re.compile(r'stall|timed? ?out|timeout|no output|hung|killed', re.I),
+     'retry once on a different pool; a second stall parks the job with a lesson', 1),
+    ('refusal', re.compile(r'refus|sandbox|content policy|not allowed|permission denied', re.I),
+     'reroute once to a different family (the uncensored provider only if privacy allows); never the same model', 1),
+    ('verify_fail', re.compile(r'tests? fail|assert|verif\w* fail|regression', re.I),
+     'one fix attempt on a different family with the failing output attached; then park with a lesson', 1),
+]
+
+
+def playbook(text):
+    """Failure text -> fixed recovery. Unknown failures are parked, never retried blindly."""
+    for cls, rx, action, retries in PLAYBOOK:
+        if rx.search(text or ''):
+            return dict(cls=cls, action=action, max_retries=retries)
+    return dict(cls='unknown', action='park with a lesson; no automatic retry', max_retries=0)
 
 
 def ledger_path():
@@ -1272,7 +1366,9 @@ def guard(active, now, plan=None, sb_root=None, cfg=CFG, alert=None):
 def main(argv=None):
     ap = argparse.ArgumentParser(description='Sprint away-mode planner (zero AI, read-only)')
     ap.add_argument('cmd', choices=('plan', 'start', 'status', 'stop', 'route', 'shortlist', 'choose',
-                                    'calibrate', 'verdict', 'nudge', 'guard'))
+                                    'calibrate', 'verdict', 'nudge', 'guard',
+                                    'pause', 'resume', 'focus', 'skip', 'unskip', 'playbook', 'preview'))
+    ap.add_argument('--clear', action='store_true', help='focus: clear the focus')
     ap.add_argument('--sb-job', default=None, help='verdict: switchboard job id')
     ap.add_argument('--result', choices=('pass', 'fail'), default=None, help='verdict: verifier outcome')
     ap.add_argument('--since-days', type=float, default=7.0, help='calibrate: collect jobs from runs in the last N days')
@@ -1309,6 +1405,29 @@ def main(argv=None):
         os.replace(active_p, active_p + f'.ended-{now:%Y%m%d-%H%M%S}')
         _hist(dict(event='stop', at=now.isoformat(), reason=a.reason or 'unspecified', run=active.get('id')))
         print(json.dumps(dict(stopped=active.get('id'), reason=a.reason)))
+        return 0
+    if a.cmd in ('pause', 'resume', 'focus', 'skip', 'unskip'):
+        c = load_control()
+        if a.cmd == 'pause':
+            c = set_control(now, paused=True, pause_reason=a.reason or 'owner')
+        elif a.cmd == 'resume':
+            c = set_control(now, paused=False, pause_reason=None)
+        elif a.cmd == 'focus':
+            if not a.clear and not a.window:
+                print('sprint: focus needs a word (sprint.py focus edgebot) or --clear', file=sys.stderr)
+                return 2
+            c = set_control(now, focus=None if a.clear else a.window)
+        else:
+            if not a.window:
+                print(f'sprint: {a.cmd} needs a pool or backend name', file=sys.stderr)
+                return 2
+            pools = {_pool_name(x) for x in c.get('skip_pools', [])}
+            pools = (pools | {_pool_name(a.window)}) if a.cmd == 'skip' else (pools - {_pool_name(a.window)})
+            c = set_control(now, skip_pools=sorted(pools))
+        print(json.dumps(c, indent=2))
+        return 0
+    if a.cmd == 'playbook':
+        print(json.dumps(playbook(a.reason), indent=2))
         return 0
     if a.cmd == 'verdict':
         if not a.sb_job or not a.result:
@@ -1357,7 +1476,7 @@ def main(argv=None):
         if line:
             print(line)
         return 0
-    if a.cmd in ('status', 'route', 'shortlist', 'choose') and active:
+    if a.cmd in ('status', 'route', 'shortlist', 'choose', 'preview') and active:
         end = datetime.fromisoformat(active['ends_at']) if active.get('ends_at') else None
         label = active['label'] + ' (active since ' + active['started_at'][11:16] + ')'
     else:
@@ -1377,6 +1496,7 @@ def main(argv=None):
         print(f"sprint: cannot plan: grok={src['grok']} sb={src['sb'].get('error')}", file=sys.stderr)
         return 2
     plan = build_plan(src, now, end, label, run_active=bool(active) and a.cmd != 'plan')
+    plan['control'] = load_control()
     if a.cmd == 'plan':
         plan['run_active'] = False
     if a.cmd == 'start':
@@ -1397,7 +1517,10 @@ def main(argv=None):
         plan['run'] = run
         plan['run_active'] = True
         plan = build_plan(src, now, end, label, run_active=True) | {'run': run}
-    if a.cmd in ('route', 'shortlist', 'choose'):
+    if a.cmd == 'preview' and not (a.job or a.jobs):
+        print('sprint: preview needs --jobs FILE (candidate list)', file=sys.stderr)
+        return 2
+    if a.cmd in ('route', 'shortlist', 'choose', 'preview'):
         try:
             RC, matrix = load_recommend()
             raw = sys.stdin.read() if (a.job or a.jobs) == '-' else open(a.job or a.jobs).read()
@@ -1409,6 +1532,11 @@ def main(argv=None):
             out = route_job(data, plan, RC, matrix)
         elif a.cmd == 'shortlist':
             out = shortlist(data if isinstance(data, list) else data.get('jobs', []), plan, RC, matrix)
+        elif a.cmd == 'preview':   # dry run: what the first wave would do. Writes nothing, launches nothing.
+            out = preview(plan, shortlist(data if isinstance(data, list) else data.get('jobs', []), plan, RC, matrix))
+            if not a.json:
+                print(preview_human(out))
+                return 3 if plan.get('degraded') else 0
         else:
             if not a.route:
                 print('sprint: choose needs --route', file=sys.stderr)

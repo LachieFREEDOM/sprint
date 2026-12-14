@@ -625,3 +625,86 @@ class Tripwires(Tmp):
             self.assertEqual(N.main(['guard']), 4)
 
 
+
+# ---------- Proposals 4-6: preview, pause/resume/focus/skip, failure playbooks ----------
+class Controls(Tmp):
+    def test_pause_refuses_choose_and_resume_restores(self):
+        N.set_control(NOW, paused=True)
+        ok, msg = N.choose(job(), active_plan(), RC, MATRIX, N.route_job(job(), active_plan(), RC, MATRIX)['route'])
+        self.assertFalse(ok)
+        self.assertIn('paused', msg)
+        N.set_control(NOW, paused=False)
+        r = N.route_job(job(), active_plan(), RC, MATRIX)
+        ok, msg = N.choose(job(), active_plan(), RC, MATRIX, r['route'],
+                           (r.get('model') or {}).get('backend'), (r.get('model') or {}).get('model'))
+        self.assertTrue(ok, msg)
+
+    def test_broken_control_file_fails_closed_as_paused(self):
+        with open(N.control_path(), 'w') as f:
+            f.write('{not json')
+        self.assertTrue(N.load_control()['paused'])
+        ok, msg = N.choose(job(), active_plan(), RC, MATRIX, 'switchboard')
+        self.assertFalse(ok)
+
+    def test_skip_pool_removes_it_from_every_option(self):
+        base = N.eligible_routes(job(), active_plan(), RC, MATRIX)
+        used = {N._pool_name(p['pool']) for p in base['picks']}
+        self.assertTrue(used)
+        top = N._pool_name(base['picks'][0]['pool'])
+        N.set_control(NOW, skip_pools=[top])
+        e = N.eligible_routes(job(), active_plan(), RC, MATRIX)
+        self.assertNotIn(top, {N._pool_name(p['pool']) for p in e['picks']})
+        self.assertTrue(any('skipped' in n for n in e.get('notes', [])) or e['default'] == 'defer')
+
+    def test_skip_never_unblocks_a_hard_limit(self):
+        N.set_control(NOW, skip_pools=['x', 'chatgpt', 'claude', 'venice', 'free'])
+        e = N.eligible_routes(job(title='send the weekly email to Alex'), active_plan(), RC, MATRIX)
+        self.assertEqual((e['default'], e['options']), ('decision_queue', []))
+
+    def test_focus_boosts_matching_jobs_only(self):
+        jobs = [job(id='a', title='tidy docs', value=4), job(id='b', title='edgebot backtest fix', value=4)]
+        before = {r['id']: r['rank_score'] for r in N.shortlist(jobs, active_plan(), RC, MATRIX)['runnable']}
+        N.set_control(NOW, focus='edgebot')
+        after = {r['id']: r['rank_score'] for r in N.shortlist(jobs, active_plan(), RC, MATRIX)['runnable']}
+        self.assertEqual(after['a'], before['a'])
+        self.assertAlmostEqual(after['b'], round(before['b'] * 1.5, 3), places=2)
+
+    def test_cli_control_commands_round_trip(self):
+        with mock.patch('sys.stdout'), mock.patch('sys.stderr'):
+            self.assertEqual(N.main(['pause', '--reason', 'call']), 0)
+            self.assertTrue(N.load_control()['paused'])
+            self.assertEqual(N.main(['skip', 'codex']), 0)
+            self.assertEqual(N.load_control()['skip_pools'], ['chatgpt'])
+            self.assertEqual(N.main(['unskip', 'codex']), 0)
+            self.assertEqual(N.load_control()['skip_pools'], [])
+            self.assertEqual(N.main(['focus']), 2)
+            self.assertEqual(N.main(['focus', 'edgebot']), 0)
+            self.assertEqual(N.main(['focus', '--clear']), 0)
+            self.assertIsNone(N.load_control()['focus'])
+            self.assertEqual(N.main(['resume']), 0)
+        self.assertFalse(N.load_control()['paused'])
+        ev = [json.loads(l) for l in open(os.path.join(self.tmp, 'sprint', 'history.jsonl'))]
+        self.assertEqual(sum(1 for e in ev if e['event'] == 'control'), 6)
+
+    def test_playbook_maps_each_failure_class_to_one_fixed_recovery(self):
+        cases = {'HTTP 429 rate limit reached': 'quota', 'login expired, 401': 'auth', 'stalled: no output for 20 min': 'stall',
+                 'model refused: content policy': 'refusal', '3 tests failed': 'verify_fail', 'segfault in worker': 'unknown'}
+        for text, cls in cases.items():
+            pb = N.playbook(text)
+            self.assertEqual(pb['cls'], cls, text)
+            self.assertLessEqual(pb['max_retries'], 1)
+        self.assertEqual(N.playbook('weird')['max_retries'], 0)
+        self.assertEqual(N.playbook('token expired')['max_retries'], 0)
+
+    def test_preview_launches_nothing_and_writes_nothing(self):
+        jobs = [job(id='a', value=5), job(id='b', title='send invoices'), job(id='c', lane='keys')]
+        sl = N.shortlist(jobs, active_plan(), RC, MATRIX)
+        pv = N.preview(active_plan(), sl)
+        self.assertTrue(pv['launches_nothing'])
+        self.assertEqual(pv['counts']['decision_queue'], 1)
+        self.assertEqual(pv['counts']['handoffs'], 1)
+        self.assertLessEqual(len(pv['first_wave']), 5)
+        self.assertIn('nothing launched', N.preview_human(pv))
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, 'sprint', 'history.jsonl')))
+
+
