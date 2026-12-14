@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Sprint planner (fleet rule 14: zero AI). Plans an away-mode work window from live capacity.
+"""Sprint turns spare AI-plan capacity into finished, verified work while you are away.
+
+Say `sprint 2h` or `sprint overnight` and walk away. A deterministic planner reads the capacity pools you pay for, spends the pool that expires first, and decides where each job runs and which model does it. The planner makes no AI calls. You come back to one briefing.
 
   sprint.py plan [6h|90m|overnight|until-07:30|open] [--grok-pct P --grok-observed ISO] [--json] [--no-sb]
   sprint.py start <window> --words "the owner's exact words" [--grok-pct P]   # writes state/sprint/active.json

@@ -6,7 +6,7 @@
 
 Sprint runs Lachie's Grok Bot agent fleet day to day, and it works with any agent harness that can run a shell command on a heartbeat (Grok Bot, OpenClaw, Hermes Agent, OpenCode, Claude Code, Codex, cron plus a script).
 
-![Sprint: say 'sprint overnight', agents do verified work, you come back to one briefing](docs/images/img1-hero.png)
+![Sprint in six parts: plans reset unused, the planner spends what expires first, hard limits stay in code, a different model family verifies, you steer or it waits, and you return to one briefing](docs/images/strip.png)
 
 Python 3.10+ · standard library only · zero AI calls in the planner · [MIT](LICENSE)
 
@@ -18,7 +18,7 @@ Python 3.10+ · standard library only · zero AI calls in the planner · [MIT](L
 - **Attention is scarce.** You get one briefing and one decision at a time, not a stream of pings.
 - **Limits are code, not vibes.** The agent decides what's wise. The script decides what's allowed, and the agent can't argue its way past it.
 
-![Spend the pool that expires first; never fall through to paid credits](docs/images/img2-expires-first.png)
+![Without Sprint, capacity sits unused until plans reset. With sprint 2h, that same window becomes finished, verified work and one briefing](docs/images/s1.png)
 
 ## Quickstart
 
@@ -60,6 +60,8 @@ Exit codes: `0` full plan, `3` plan produced but degraded (an optional source is
 | `skip POOL` / `unskip POOL` | Keep a pool out of every option, e.g. save it for live chat |
 | `playbook --reason TEXT` | One fixed recovery per failure class (auth, quota, stall, refusal, verify_fail, unknown); at most one retry |
 
+![Every 30 minutes you can pause, resume, focus a word so matching jobs rank 1.5x higher, or skip a pool. After two empty passes it waits instead of inventing work](docs/images/s5.png)
+
 ## How a run works
 
 ```mermaid
@@ -80,11 +82,11 @@ flowchart LR
   class halt stop
 ```
 
-![Idle beats busywork; you come back to needs-you, shipped and capacity](docs/images/img4-idle-return.png)
+![A zero-AI planner ranks pools by time to reset, spends the one that resets soonest, stops at the plan limit with no paid credits, and previews route, model, verifier and rough cost before anything launches](docs/images/s2.png)
 
 ## Safety model (enforced in code)
 
-![Inside the fence: allowed and verified. Sends, spend, deletes and pushes wait in 'needs you'](docs/images/img3-fence.png)
+![The script draws the hard-limit fence and the agent picks inside it. Sends, posts, spending, deletes, pushes and credentials wait in needs-you. A tripwire halts the run on three fails, a burn spike, overtime, a limit breach or no end status](docs/images/s3.png)
 
 - **Hard limits, not overridable:** no unattended sends or posts, spending, deletes, pushes or publishes, credential or schedule changes, unsubscribes, or legal, health or client work. A matching job (by action tag *or* by its text) comes back `decision_queue` with an empty eligible set. The profile can **add** hard-limit words; it can never remove one.
 - **Inline only inside a run the owner started**, recorded with their exact words.
@@ -95,6 +97,8 @@ flowchart LR
 - **Suggestions, not self-edits:** the calibration ledger proposes model-table and pacing changes; it never applies them.
 
 ## Model choice
+
+![A job is done by one model family and checked by another, then marked verified. On failure there is one fixed recovery per class and at most one retry. Auth is not retried](docs/images/s4.png)
 
 `model_matrix.json` is one table: each candidate model's pool, family, privacy clearance and a 0–5 fit per task type (deep reasoning, code, research, writing, judgement, review). `sb/recommend.py` ranks picks:
 
@@ -111,6 +115,8 @@ Edit the table to match your own subscriptions.
 ## The agent recipe
 
 [SKILL.md](SKILL.md) is the agent-side recipe: invocation grammar, the wave loop, work sourcing, the return briefing, and "decide like the owner". Drop it into your harness's skills folder.
+
+![You come back to one briefing: needs-you, one decision at a time, then what shipped and was verified, then capacity used. The calibration ledger and the use-it-or-lose-it nudge only suggest. They never change the run](docs/images/s6.png)
 
 ## Built and tested on
 
