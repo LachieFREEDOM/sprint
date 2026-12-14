@@ -54,6 +54,11 @@ Exit codes: `0` full plan, `3` plan produced but degraded (an optional source is
 | `verdict --sb-job ID --result pass\|fail` | Record the verifier's outcome in the ledger |
 | `nudge` | Use it or lose it: one line when a pool will reset with lots unused. Never starts a run |
 | `guard` | Safety tripwires for the active run; halts and alerts on breach |
+| `preview --jobs FILE` | Dry run of the first wave: route, model, verifier and rough pool cost per job. Launches and writes nothing |
+| `pause` / `resume` | Steer without ending the run: pause blocks every pick and the heartbeat wakes nobody |
+| `focus WORD` / `focus --clear` | Rank jobs that mention WORD 1.5x higher (a nudge, never a filter) |
+| `skip POOL` / `unskip POOL` | Keep a pool out of every option, e.g. save it for live chat |
+| `playbook --reason TEXT` | One fixed recovery per failure class (auth, quota, stall, refusal, verify_fail, unknown); at most one retry |
 
 ## How a run works
 
@@ -86,6 +91,7 @@ flowchart LR
 - **Specialist lanes:** work owned by another agent becomes a handoff, never done inline.
 - **Tripwires (`guard`):** three failed jobs in a row, a pool burning faster than its hourly limit, a hard-limit job slipping into the job runner, a finished job with no end status, or a run past its window. Any one halts the run, writes a halt file and alerts.
 - **Never spends real money:** subscription windows stop at their cap; no fall-through to paid credits.
+- **Fail closed:** a broken profile stops the planner; a broken control file counts as paused; an unknown failure is parked, never retried blindly.
 - **Suggestions, not self-edits:** the calibration ledger proposes model-table and pacing changes; it never applies them.
 
 ## Model choice
