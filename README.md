@@ -34,7 +34,7 @@ To plan against your own pools:
 
 1. Copy `sprint.profile.example.json` to `sprint.profile.json` and set your timezone, lanes and extra hard-limit words.
 2. Point `switchboard_root` at a [switchboard](https://github.com/LachieFREEDOM/switchboard) install (it reads `policy.json` and `state/backends.json`), or use `.` with the bundled recommender and a minimal `policy.json`.
-3. Write the shared pool's usage to `state/grokbot_usage_feed.json` as `{"pct_used": 30, "observed_at": ISO, "resets_at": ISO}`, or pass `--grok-pct` at each checkpoint.
+3. Write the shared pool's usage to `state/usage_feed.json` as `{"pct_used": 30, "observed_at": ISO, "resets_at": ISO}`, or pass `--grok-pct` at each checkpoint.
 4. Run `python3 sprint.py plan 2h`, then `route --job job.json` and `shortlist --jobs jobs.json`. `tests/test_e2e.py` shows the exact files.
 
 Exit codes: `0` full plan, `3` plan produced but degraded (an optional source is missing, so that pool is excluded and named), `2` can't plan (a required input is missing), `4` a tripwire halted the run.

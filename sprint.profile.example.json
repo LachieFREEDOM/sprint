@@ -10,5 +10,6 @@
     "inbox",
     "finance",
     "health"
-  ]
+  ],
+  "usage_feed": "usage_feed.json"
 }

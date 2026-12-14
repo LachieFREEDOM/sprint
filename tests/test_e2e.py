@@ -14,7 +14,7 @@ class FullRun(unittest.TestCase):
         from datetime import datetime, timedelta, timezone
         now = datetime.now(timezone.utc)
         json.dump(dict(pct_used=30, observed_at=now.isoformat(), resets_at=(now + timedelta(hours=40)).isoformat()),
-                  open(os.path.join(self.tmp, 'grokbot_usage_feed.json'), 'w'))
+                  open(os.path.join(self.tmp, 'usage_feed.json'), 'w'))
         json.dump(dict(backend_concurrency=dict(codex=2, claude=2, grok=2)), open(os.path.join(self.tmp, 'policy.json'), 'w'))
         os.makedirs(os.path.join(self.tmp, 'state'))
         json.dump(dict(backends={}), open(os.path.join(self.tmp, 'state', 'backends.json'), 'w'))

@@ -13,7 +13,7 @@
   sprint.py nudge [--min-left 40 --max-hours 24] [--peek]   # one line when a pool will expire unused (never starts a run)
   sprint.py guard [--json]             # tripwires for the active run: halt + alert on breach (exit 4)
 
-NPC-74 (the owner approved 14 Dec 2026 11:45): calibration ledger state/sprint_calibration.jsonl (append-only, read from
+Calibration ledger etc. (the owner approved 14 Dec 2026 11:45): calibration ledger state/sprint_calibration.jsonl (append-only, read from
 finished switchboard jobs; no switchboard hook), suggestions in state/sprint/calibration_suggestions.json (never applied);
 nudge de-dupe in state/sprint/nudge_state.json; pool readings for burn rate in state/sprint/pool_readings.jsonl.
 
@@ -26,7 +26,7 @@ and may override only inside the eligible set ('choose' logs why to state/sprint
 Model picks come from the switchboard's model_matrix.json via sb/recommend.py (same table as 'sb recommend').
 
 Sources (all local files, no network, no inference):
-  grok    your-ops-repo/state/grokbot_usage_feed.json  (REQUIRED; refresh from the in-chat usage tool via --grok-pct)
+  grok    your-ops-repo/state/usage_feed.json  (REQUIRED; refresh from the in-chat usage tool via --grok-pct)
   codex   newest ~/.codex/sessions/**/rollout-*.jsonl rate_limits (weekly window, reset, plan, credits)
   claude  switchboard state/backends.json daily window + state/capacity.json quota cooldowns (quota unknown)
   venice  your-ops-repo/state/venice-spend.jsonl last line (monthly plan credits; cash spend must stay 0)
@@ -75,7 +75,7 @@ CFG = dict(
     claude=dict(),
     free=dict(stale_h=36.0),
     max_failed_waves=3, empty_source_passes=2, disk_stop_pct=90,
-    # NPC-74 (the owner approved 14 Dec 2026 11:45). Calibration ledger: estimated pool cost per hour of job time, in each
+    # (the owner approved 14 Dec 2026 11:45). Calibration ledger: estimated pool cost per hour of job time, in each
     # pool's own usage unit (x = Grok pts, chatgpt = Codex weekly %, venice = month %); claude = one job of the daily cap.
     calib=dict(est_pct_per_h=dict(x=1.6, chatgpt=1.0, venice=0.2, free=0.0), min_n=5,
                fit_down_below=0.6, fit_up_from=0.95, duration_ratio_hi=1.5, duration_ratio_lo=0.5, pace_tolerance=0.25),
@@ -150,7 +150,7 @@ def _last_jsonl(path):
 # ---------- loaders: each returns a dict with status ok|stale|missing|broken and never raises ----------
 
 def load_grok(override_pct=None, override_obs=None, override_reset=None):
-    path = os.path.join(STATE, 'grokbot_usage_feed.json')
+    path = os.path.join(STATE, PROFILE.get('usage_feed') or 'usage_feed.json')  # estate default; profile may rename
     try:
         feed = _read_json(path)
         if override_pct is not None:
@@ -820,7 +820,7 @@ def _hist(event):
         f.write(json.dumps(event, default=str) + '\n')
 
 
-# ---------- NPC-74 (the owner approved 14 Dec 2026 11:45): calibration ledger, use-it-or-lose-it nudge, safety tripwires ----------
+# ---------- (the owner approved 14 Dec 2026 11:45): calibration ledger, use-it-or-lose-it nudge, safety tripwires ----------
 # All deterministic (rule 14). Nothing here starts a run, submits a job, spends, or edits model_matrix.json.
 
 def _sp(name):

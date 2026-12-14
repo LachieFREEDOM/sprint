@@ -333,7 +333,7 @@ class Models(unittest.TestCase):
 
 
 
-# ---------- NPC-74: calibration ledger, use-it-or-lose-it nudge, safety tripwires ----------
+# ---------- calibration ledger, use-it-or-lose-it nudge, safety tripwires ----------
 
 def meta(jid, created, finished=None, label='tidy the lessons audit helper', submitter='sprint', backend='codex',
          sb_label='COMPLETE', kind='research', **kw):

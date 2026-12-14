@@ -13,5 +13,6 @@
     "keep",
     "medic",
     "herald"
-  ]
+  ],
+  "usage_feed": "usage_feed.json"
 }
