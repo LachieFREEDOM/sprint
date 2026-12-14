@@ -6,6 +6,8 @@
 
 Sprint runs Lachie's Grok Bot agent fleet day to day, and it works with any agent harness that can run a shell command on a heartbeat (Grok Bot, OpenClaw, Hermes Agent, OpenCode, Claude Code, Codex, cron plus a script).
 
+![Sprint: say 'sprint overnight', agents do verified work, you come back to one briefing](docs/images/img1-hero.png)
+
 Python 3.10+ · standard library only · zero AI calls in the planner · [MIT](LICENSE)
 
 *Part of the CyberFreedom agent-ops stack alongside [switchboard](https://github.com/LachieFREEDOM/switchboard), [capacity-governor](https://github.com/LachieFREEDOM/capacity-governor), [contracts](https://github.com/LachieFREEDOM/contracts) and [pulse](https://github.com/LachieFREEDOM/pulse).*
@@ -15,6 +17,8 @@ Python 3.10+ · standard library only · zero AI calls in the planner · [MIT](L
 - **Capacity is perishable.** Weekly and monthly AI plans reset whether you used them or not. Sprint spends the pool that expires first and tells you before capacity goes to waste.
 - **Attention is scarce.** You get one briefing and one decision at a time, not a stream of pings.
 - **Limits are code, not vibes.** The agent decides what's wise. The script decides what's allowed, and the agent can't argue its way past it.
+
+![Spend the pool that expires first; never fall through to paid credits](docs/images/img2-expires-first.png)
 
 ## Quickstart
 
@@ -71,7 +75,11 @@ flowchart LR
   class halt stop
 ```
 
+![Idle beats busywork; you come back to needs-you, shipped and capacity](docs/images/img4-idle-return.png)
+
 ## Safety model (enforced in code)
+
+![Inside the fence: allowed and verified. Sends, spend, deletes and pushes wait in 'needs you'](docs/images/img3-fence.png)
 
 - **Hard limits, not overridable:** no unattended sends or posts, spending, deletes, pushes or publishes, credential or schedule changes, unsubscribes, or legal, health or client work. A matching job (by action tag *or* by its text) comes back `decision_queue` with an empty eligible set. The profile can **add** hard-limit words; it can never remove one.
 - **Inline only inside a run the owner started**, recorded with their exact words.
