@@ -1,0 +1,17 @@
+{
+  "timezone": "Australia/Melbourne",
+  "switchboard_root": ".",
+  "notify_module": "notify_stub",
+  "extra_hard_words": [
+    "courtcase",
+    "case-77",
+    "medic"
+  ],
+  "lanes": [
+    "inbox",
+    "keys",
+    "keep",
+    "medic",
+    "herald"
+  ]
+}

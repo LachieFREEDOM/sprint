@@ -1,0 +1,14 @@
+{
+  "timezone": "UTC",
+  "switchboard_root": ".",
+  "disk_path": "/",
+  "notify_module": "",
+  "extra_hard_words": [
+    "case-123"
+  ],
+  "lanes": [
+    "inbox",
+    "finance",
+    "health"
+  ]
+}

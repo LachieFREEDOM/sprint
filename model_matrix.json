@@ -1,0 +1,258 @@
+{
+ "_doc": "Sprint/Switchboard model matrix (14 Dec 2026, the owner voice 10:06). One table used by `sb recommend` and your-ops-repo sprint.py. fit = judgement estimates 0-5 per task type (tunable, not benchmarks). Every pick must be on policy model_allowlist; free picks are public-text only; uncensored/private work goes to Venice. Verification must come from a different family than the worker.",
+ "version": 1,
+ "tasks": [
+  "deep_reasoning",
+  "code",
+  "research",
+  "writing",
+  "judgement",
+  "review"
+ ],
+ "weights": {
+  "fit": 0.45,
+  "headroom": 0.3,
+  "expiry": 0.25
+ },
+ "free_min_fit": 3,
+ "pools": {
+  "x": "shared weekly Grok pool (Grok Bot, Grok Build, Grok CLI)",
+  "chatgpt": "Codex / ChatGPT subscription",
+  "claude": "Claude subscription",
+  "venice": "Venice Max plan credits (uncensored, private)",
+  "free": "free tier (public text only)"
+ },
+ "picks": [
+  {
+   "id": "claude_opus",
+   "backend": "claude",
+   "model": "claude-opus-5-5",
+   "pool": "claude",
+   "family": "anthropic",
+   "private_ok": true,
+   "uncensored": false,
+   "free": false,
+   "fit": {
+    "deep_reasoning": 5,
+    "code": 5,
+    "research": 4,
+    "writing": 5,
+    "judgement": 5,
+    "review": 5
+   },
+   "why": "strongest judgement, writing and review; separate Claude subscription"
+  },
+  {
+   "id": "claude_sonnet",
+   "backend": "claude",
+   "model": "claude-sonnet-5-5",
+   "pool": "claude",
+   "family": "anthropic",
+   "private_ok": true,
+   "uncensored": false,
+   "free": false,
+   "fit": {
+    "deep_reasoning": 3,
+    "code": 4,
+    "research": 4,
+    "writing": 4,
+    "judgement": 3,
+    "review": 4
+   },
+   "why": "fast all-rounder on the Claude subscription"
+  },
+  {
+   "id": "codex_sol",
+   "backend": "codex",
+   "model": "gpt-6.2-sol",
+   "pool": "chatgpt",
+   "family": "openai",
+   "private_ok": true,
+   "uncensored": false,
+   "free": false,
+   "fit": {
+    "deep_reasoning": 5,
+    "code": 5,
+    "research": 4,
+    "writing": 3,
+    "judgement": 4,
+    "review": 5
+   },
+   "why": "top code and deep reasoning; separate ChatGPT subscription"
+  },
+  {
+   "id": "codex_luna",
+   "backend": "codex",
+   "model": "gpt-6-luna",
+   "pool": "chatgpt",
+   "family": "openai",
+   "private_ok": true,
+   "uncensored": false,
+   "free": false,
+   "fit": {
+    "deep_reasoning": 2,
+    "code": 3,
+    "research": 3,
+    "writing": 3,
+    "judgement": 2,
+    "review": 3
+   },
+   "why": "light and cheap on the ChatGPT subscription for small jobs"
+  },
+  {
+   "id": "grok_default",
+   "backend": "grok",
+   "model": null,
+   "pool": "x",
+   "family": "xai",
+   "private_ok": true,
+   "uncensored": false,
+   "free": false,
+   "fit": {
+    "deep_reasoning": 4,
+    "code": 4,
+    "research": 4,
+    "writing": 4,
+    "judgement": 4,
+    "review": 3
+   },
+   "why": "Grok CLI default model on the shared weekly Grok pool"
+  },
+  {
+   "id": "grok_build_cloud",
+   "backend": "cursor_cloud",
+   "model": "composer-2",
+   "pool": "x",
+   "family": "xai",
+   "private_ok": true,
+   "uncensored": false,
+   "free": false,
+   "kinds": [
+    "coding"
+   ],
+   "fit": {
+    "deep_reasoning": 2,
+    "code": 5,
+    "research": 2,
+    "writing": 1,
+    "judgement": 2,
+    "review": 3
+   },
+   "why": "Grok Build cloud agent for repo coding (soft cap 2 concurrent)"
+  },
+  {
+   "id": "venice_abliterated",
+   "backend": "venice",
+   "model": "abliteration-abliterated-model-large-v2",
+   "pool": "venice",
+   "family": "abliteration",
+   "private_ok": true,
+   "uncensored": true,
+   "free": false,
+   "fit": {
+    "deep_reasoning": 4,
+    "code": 3,
+    "research": 4,
+    "writing": 4,
+    "judgement": 3,
+    "review": 3
+   },
+   "why": "uncensored private model on Venice plan credits"
+  },
+  {
+   "id": "venice_deepseek",
+   "backend": "venice",
+   "model": "deepseek-v4-1-flash-1017-uncensored",
+   "pool": "venice",
+   "family": "deepseek",
+   "private_ok": true,
+   "uncensored": true,
+   "free": false,
+   "fit": {
+    "deep_reasoning": 3,
+    "code": 4,
+    "research": 4,
+    "writing": 3,
+    "judgement": 3,
+    "review": 3
+   },
+   "why": "uncensored private DeepSeek on Venice plan credits"
+  },
+  {
+   "id": "venice_glm",
+   "backend": "venice",
+   "model": "glm-5-3-flash-uncensored",
+   "pool": "venice",
+   "family": "zhipu",
+   "private_ok": true,
+   "uncensored": true,
+   "free": false,
+   "fit": {
+    "deep_reasoning": 3,
+    "code": 3,
+    "research": 3,
+    "writing": 3,
+    "judgement": 3,
+    "review": 3
+   },
+   "why": "uncensored private GLM on Venice plan credits"
+  },
+  {
+   "id": "venice_qwen",
+   "backend": "venice",
+   "model": "qwen-3-8-27b",
+   "pool": "venice",
+   "family": "alibaba",
+   "private_ok": true,
+   "uncensored": true,
+   "free": false,
+   "fit": {
+    "deep_reasoning": 3,
+    "code": 3,
+    "research": 3,
+    "writing": 3,
+    "judgement": 2,
+    "review": 3
+   },
+   "why": "private Qwen on Venice plan credits"
+  },
+  {
+   "id": "free_opencode_deepseek",
+   "backend": "opencode",
+   "model": "opencode/deepseek-v4.1-flash-free",
+   "pool": "free",
+   "family": "deepseek",
+   "private_ok": false,
+   "uncensored": false,
+   "free": true,
+   "fit": {
+    "deep_reasoning": 2,
+    "code": 3,
+    "research": 3,
+    "writing": 3,
+    "judgement": 2,
+    "review": 2
+   },
+   "why": "free tier, public text only, no pool cost"
+  },
+  {
+   "id": "free_groq_gpt_oss",
+   "backend": "groq",
+   "model": "openai/gpt-oss-120b",
+   "pool": "free",
+   "family": "openai",
+   "private_ok": false,
+   "uncensored": false,
+   "free": true,
+   "fit": {
+    "deep_reasoning": 2,
+    "code": 3,
+    "research": 3,
+    "writing": 3,
+    "judgement": 2,
+    "review": 2
+   },
+   "why": "free tier, public text only, no pool cost"
+  }
+ ]
+}
